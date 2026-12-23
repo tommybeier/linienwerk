@@ -1,0 +1,43 @@
+{
+  "name": "linienwerk",
+  "productName": "Linienwerk",
+  "version": "1.0.1",
+  "description": "Editor für schematische Liniennetzpläne",
+  "author": "Tom Beier",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable --x64",
+    "fonts": "node build/fonts.mjs"
+  },
+  "build": {
+    "appId": "de.linienwerk.app",
+    "productName": "Linienwerk",
+    "files": [
+      "src/**/*"
+    ],
+    "electronLanguages": [
+      "de",
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "portable",
+      "icon": "build/icon.png",
+      "signExecutable": false
+    },
+    "portable": {
+      "artifactName": "Linienwerk-${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/overpass": "5.3.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}
