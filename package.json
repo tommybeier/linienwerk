@@ -1,7 +1,7 @@
 {
   "name": "linienwerk",
   "productName": "Linienwerk",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Editor für schematische Liniennetzpläne",
   "author": "Tom Beier",
   "main": "src/main.js",
