@@ -1,6 +1,7 @@
 {
   "name": "linienwerk",
   "productName": "Linienwerk",
+  "desktopName": "de.linienwerk.app",
   "version": "1.0.2",
   "description": "Editor für schematische Liniennetzpläne",
   "author": "Tom Beier",
@@ -10,7 +11,14 @@
     "start": "electron .",
     "build": "electron-builder --win portable --x64",
     "fonts": "node build/fonts.mjs",
-    "build:mac": "electron-builder --mac dir --arm64"
+    "build:mac": "electron-builder --mac dir --arm64",
+    "build:linux": "electron-builder --linux",
+    "build:deb": "electron-builder --linux deb",
+    "build:rpm": "electron-builder --linux rpm",
+    "build:pacman": "electron-builder --linux pacman",
+    "build:apk": "electron-builder --linux apk",
+    "build:freebsd": "electron-builder --linux freebsd",
+    "build:AppImage": "electron-builder --linux AppImage"
   },
   "build": {
     "appId": "de.linienwerk.app",
@@ -52,6 +60,30 @@
           "name": "Linienwerk-Plan",
           "role": "Editor"
         }
+      ]
+    },
+    "linux": {
+      "syncDesktopName": true,
+      "category": "Graphics",
+      "maintainer": "Tom Beier",
+      "desktop": {
+        "entry": {
+          "Name": "Linienwerk",
+          "Comment": "Editor für schematische Liniennetzpläne",
+          "Categories": "Graphics;",
+          "Keywords": "Linienwerk",
+          "Terminal": "false",
+          "Type": "Application",
+          "StartupWMClass": "de.linienwerk.app"
+        }
+      },
+      "target": [
+        "deb",
+        "rpm",
+        "pacman",
+        "apk",
+        "freebsd",
+        "AppImage"
       ]
     }
   },

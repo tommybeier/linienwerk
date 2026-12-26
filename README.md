@@ -1,6 +1,6 @@
 # Linienwerk
 
-Linienwerk ist ein Windows-Programm zum Zeichnen von Liniennetzplänen, wie man sie von U-Bahn und S-Bahn kennt. Du legst Stationen und Linien an, ordnest sie einander zu und exportierst den fertigen Plan als Bild, Vektorgrafik oder PDF. Es eignet sich für echte Netze genauso wie für erfundene Städte.
+Linienwerk ist ein Programm zum Zeichnen von Liniennetzplänen, wie man sie von U-Bahn und S-Bahn kennt. Du legst Stationen und Linien an, ordnest sie einander zu und exportierst den fertigen Plan als Bild, Vektorgrafik oder PDF. Es eignet sich für echte Netze genauso wie für erfundene Städte.
 
 ![Beispielplan der erfundenen Stadt Falkenmünde](beispielplan.png)
 
@@ -103,8 +103,11 @@ Du brauchst [Node.js](https://nodejs.org). Gebaut wurde das Programm mit Version
 
 ```bash
 npm install
-npm start        # Programm starten
-npm run build    # Windows-Programm in dist/ erzeugen
+npm start            # Programm starten
+npm run build        # Windows-Programm in dist/ erzeugen
+npm run build:mac    # MacOS-Programm in dist/ erzeugen
+npm run build:linux  # Linux-Programm in dist/erzeugen
+# (alternativ linux durch deb/rpm/pacman/apk/freebsd/AppImage ersetzen)
 ```
 
 | Datei | Aufgabe |
