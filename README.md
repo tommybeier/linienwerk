@@ -141,3 +141,23 @@ Linienwerk basiert auf [Electron](https://www.electronjs.org).
 ## Schriften
 
 Die mitgelieferten Schriften Barlow und Overpass stehen unter der SIL Open Font License. Die Icons aus Iconstack stammen aus freien Sammlungen, laut Anbieter unter der MIT-Lizenz. Die vollständigen Lizenztexte stehen in [`DRITTLIZENZEN.txt`](DRITTLIZENZEN.txt).
+
+## macOS
+
+Dieser Beitrag ergänzt eine macOS-Version auf Basis von **1.0.2**.
+
+Hinweis zur Versionsnummer: Die Datei `Linienwerk-1.0.1-GitHub.zip` im Repository enthält den Quellcode von Version **1.0.1**. Die `package.json` im Repository und das Release `Linienwerk-1.0.2.exe` sind Version **1.0.2**. Der hier ergänzte Quellcode unter `src/` stammt aus `Linienwerk-1.0.2.exe`.
+
+Auf einem Mac mit Apple Silicon:
+
+```bash
+npm install
+npm run build:mac
+```
+
+Die App liegt danach unter `dist/mac-arm64/Linienwerk.app`.
+
+Änderungen für den Mac:
+- Menükürzel verwenden `CmdOrCtrl`, auf dem Mac also die Befehlstaste
+- macOS-App-Menü mit Beenden
+- `.netzplan`-Dateien lassen sich über Finder öffnen

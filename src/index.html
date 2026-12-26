@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src data:">
+<meta name="viewport" content="width=device-width">
+<title>Linienwerk</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <strong class="brand"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M3 23h7l12-12h7" fill="none" stroke="#f7b500" stroke-width="6" stroke-linejoin="round"/><circle cx="16" cy="17" r="4.600" fill="#fff" stroke="#14171a" stroke-width="2.600"/></svg>Linienwerk</strong>
+  <div class="grp" id="filegrp"></div>
+  <div class="grp" id="undogrp"></div>
+  <div class="seg" role="group" aria-label="Zeichenstil"><button data-a="mode" data-v="octi" title="Linien verlaufen waagerecht, senkrecht oder im 45°-Winkel">45°-Schema</button><button data-a="mode" data-v="free" title="Linien verlaufen in beliebigen Winkeln">Frei</button></div>
+  <button data-a="snap" id="b-snap" class="tog" title="Am Raster einrasten (G)">Raster</button>
+  <span class="grow"></span>
+  <button data-a="directory">Linienverzeichnis</button>
+  <button data-a="export" class="cta">Exportieren</button>
+</header>
+<main>
+  <nav id="tools" aria-label="Werkzeuge"></nav>
+  <aside id="left">
+    <div class="tabs" role="tablist"><button data-a="tab" data-v="lines" role="tab">Linien</button><button data-a="tab" data-v="stations" role="tab">Stationen</button></div>
+    <div id="list"></div>
+  </aside>
+  <section id="stage">
+    <svg id="cv" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="dots" patternUnits="userSpaceOnUse" width="20" height="20"><circle cx="0" cy="0" r="1"/><circle cx="20" cy="0" r="1"/><circle cx="0" cy="20" r="1"/><circle cx="20" cy="20" r="1"/></pattern></defs><rect id="paper" width="100%" height="100%"/><g id="world"><g id="base"></g><rect id="grid" fill="url(#dots)"/><g id="top"></g><g id="over"></g></g></svg>
+    <textarea id="inline" rows="1" hidden spellcheck="false" aria-label="Name"></textarea>
+    <div id="empty" hidden><b>Der Plan ist noch leer</b><p>Wähle links <em>Linie</em> und klicke ins Raster: Jeder Klick legt eine Station an und verbindet sie. Oder setze zuerst nur <em>Stationen</em> und ordne sie später Linien zu.</p><button data-a="tool" data-v="line" class="pri">Erste Linie zeichnen</button></div>
+    <div id="toasts" aria-live="polite"></div>
+  </section>
+  <aside id="right"></aside>
+</main>
+<footer><span id="hint"></span><span class="grow"></span><span id="pos"></span><button data-a="zoomout" title="Verkleinern (−)" aria-label="Verkleinern">−</button><button data-a="zoom100" id="zoom" title="Auf 100 %"></button><button data-a="zoomin" title="Vergrößern (+)" aria-label="Vergrößern">+</button><button data-a="fit" title="Ganzen Plan zeigen (0)">Einpassen</button></footer>
+<dialog id="dlg" tabindex="-1"></dialog>
+<script src="core.js"></script><script src="fonts.js"></script><script src="icons.js"></script><script src="render.js"></script><script src="sample.js"></script><script src="panels.js"></script><script src="export.js"></script><script src="editor.js"></script><script src="app.js"></script>
+</body>
+</html>
