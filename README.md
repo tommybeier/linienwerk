@@ -155,6 +155,13 @@ npm install
 npm run build:mac
 ```
 
+Auf einem Mac mit Intel:
+
+```bash
+npm install
+npx electron-builder --mac dir --x64
+```
+
 Die App liegt danach unter `dist/mac-arm64/Linienwerk.app`.
 
 Änderungen für den Mac:
