@@ -1,6 +1,7 @@
 /* Linienwerk – Hauptprozess: Fenster, Menü, Dateien, PDF */
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell, session, net } = require('electron');
 const fs = require('fs'), path = require('path'), os = require('os');
+const LINUX = process.platform === 'linux';
 let win, dirty = false, title = '', closing = false, lastExport = null;
 const known = new Set(); // Pfade, die über einen Dateidialog oder „Zuletzt geöffnet“ freigegeben sind
 const recentFile = () => path.join(app.getPath('userData'), 'zuletzt.json');
@@ -15,6 +16,11 @@ const write = (p, data) => { const t = p + '.tmp'; fs.writeFileSync(t, data); fs
 // Pläne aus älteren Versionen vor dem ersten Überschreiben einmalig sichern
 const keepOld = p => { if (!fs.existsSync(p)) return; let v; try { v = JSON.parse(fs.readFileSync(p, 'utf8')).v; } catch { return; } if (v !== 1 && v !== 2) return; const b = p.replace(/\.netzplan$/i, '') + ` (Sicherung 1.0.${v - 1}).netzplan`; if (!fs.existsSync(b)) fs.copyFileSync(p, b); };
 const fail = e => ({ error: e.code === 'EBUSY' || e.code === 'EPERM' || e.code === 'EACCES' ? 'Die Datei ist gesperrt oder schreibgeschützt. Schließe sie in anderen Programmen oder wähle einen anderen Ort.' : e.code === 'ENOENT' ? 'Die Datei wurde nicht gefunden.' : e.code === 'ENOSPC' ? 'Auf dem Datenträger ist kein Platz mehr frei.' : e.message });
+// Der GTK-Dialog ergänzt keine Endung. Gibt es die ergänzte Datei schon, hat er auch nicht nach dem Ersetzen gefragt.
+const withExt = (p, ext) => {
+  if (!LINUX || path.extname(p).toLowerCase() === '.' + ext) return p; p += '.' + ext; if (!fs.existsSync(p)) return p;
+  return dialog.showMessageBoxSync(win, { type: 'warning', title: 'Linienwerk', message: `„${path.basename(p)}“ ersetzen?`, detail: 'Die Datei gibt es schon. Beim Ersetzen wird ihr Inhalt überschrieben.', buttons: ['Ersetzen', 'Abbrechen'], defaultId: 1, cancelId: 1 }) === 0 ? p : null;
+};
 const safe = n => (n || 'Plan').replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim() || 'Plan';
 
 function menu() {
@@ -30,7 +36,7 @@ function menu() {
 }
 function create() {
   try { recent = JSON.parse(fs.readFileSync(recentFile(), 'utf8')).filter(p => typeof p === 'string' && fs.existsSync(p)); recent.forEach(p => known.add(p)); } catch {}
-  win = new BrowserWindow({ width: 1500, height: 940, minWidth: 940, minHeight: 600, show: false, backgroundColor: '#ffffff', title: 'Linienwerk', webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
+  win = new BrowserWindow({ width: 1500, height: 940, minWidth: 940, minHeight: 600, show: false, backgroundColor: '#ffffff', title: 'Linienwerk', ...(LINUX ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#005387', symbolColor: '#ffffff', height: 50 } } : {}), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } });
   menu(); win.loadFile(path.join(__dirname, 'index.html'));
   const show = () => { if (win && !win.isDestroyed() && !win.isVisible()) { win.maximize(); win.show(); } };
   win.once('ready-to-show', show); setTimeout(show, 4000); // Rückfall, falls das Signal ausbleibt
@@ -55,6 +61,8 @@ else {
   app.whenReady().then(() => { session.defaultSession.setSpellCheckerEnabled(false); create(); }); app.on('window-all-closed', () => app.quit());
 }
 ipcMain.on('state', (_, s) => { dirty = !!s.dirty; title = String(s.name || ''); win.setTitle((dirty ? '● ' : '') + title + ' – Linienwerk'); });
+// Linux: Hauptmenü aus der Kopfleiste öffnen, wie bei GNOME-Programmen üblich
+ipcMain.on('mainMenu', (_, x, y) => { const m = Menu.getApplicationMenu(); if (win && m) m.popup({ window: win, x: Math.round(+x) || 0, y: Math.round(+y) || 0 }); });
 ipcMain.on('closeNow', () => { closing = true; win.close(); });
 ipcMain.handle('start', () => { const f = pendingOpen || argFile(process.argv); pendingOpen = null; try { return f ? read(path.resolve(f)) : null; } catch (e) { return fail(e); } });
 ipcMain.handle('open', async () => { const r = await dialog.showOpenDialog(win, { title: 'Plan öffnen', filters: FILT, properties: ['openFile'] }); if (r.canceled) return null; try { return read(r.filePaths[0]); } catch (e) { return fail(e); } });
@@ -62,10 +70,10 @@ ipcMain.handle('importFile', async () => { const r = await dialog.showOpenDialog
 ipcMain.handle('openPath', (_, p) => { if (!known.has(p)) return { error: 'Bitte öffne die Datei über „Öffnen“.' }; try { return read(p); } catch (e) { return fail(e); } });
 ipcMain.handle('dropped', (_, p) => { if (!/\.netzplan$/i.test(p)) return { error: 'Bitte eine .netzplan-Datei hineinziehen.' }; try { return read(p); } catch (e) { return fail(e); } });
 ipcMain.handle('save', async (_, p, name, text) => {
-  if (!p || !known.has(p)) { const r = await dialog.showSaveDialog(win, { title: 'Plan speichern', defaultPath: path.join(p ? path.dirname(p) : app.getPath('documents'), safe(name) + '.netzplan'), filters: FILT }); if (r.canceled) return null; p = r.filePath; }
+  if (!p || !known.has(p)) { const r = await dialog.showSaveDialog(win, { title: 'Plan speichern', defaultPath: path.join(p ? path.dirname(p) : app.getPath('documents'), safe(name) + '.netzplan'), filters: FILT }); if (r.canceled) return null; p = withExt(r.filePath, 'netzplan'); if (!p) return null; }
   try { keepOld(p); write(p, text); addRecent(p); return { path: p }; } catch (e) { return fail(e); }
 });
-const target = async (name, ext) => { const r = await dialog.showSaveDialog(win, { title: 'Exportieren', defaultPath: path.join(lastExport ? path.dirname(lastExport) : app.getPath('documents'), safe(name) + '.' + ext), filters: [{ name: ext.toUpperCase() + '-Datei', extensions: [ext] }] }); return r.canceled ? null : r.filePath; };
+const target = async (name, ext) => { const r = await dialog.showSaveDialog(win, { title: 'Exportieren', defaultPath: path.join(lastExport ? path.dirname(lastExport) : app.getPath('documents'), safe(name) + '.' + ext), filters: [{ name: ext.toUpperCase() + '-Datei', extensions: [ext] }] }); return r.canceled ? null : withExt(r.filePath, ext); };
 ipcMain.handle('exportFile', async (_, name, ext, data) => { if (!['png', 'svg', 'csv'].includes(ext)) return { error: 'Unbekanntes Format' }; const p = await target(name, ext); if (!p) return null; try { write(p, typeof data === 'string' ? data : Buffer.from(data)); lastExport = p; return { path: p }; } catch (e) { return fail(e); } });
 ipcMain.handle('exportPdf', async (_, name, o) => {
   const p = await target(name, 'pdf'); if (!p) return null; let w, dir;

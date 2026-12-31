@@ -1,6 +1,6 @@
 # Linienwerk
 
-Linienwerk ist ein Programm für Windows und macOS zum Zeichnen von Liniennetzplänen, wie man sie von U-Bahn und S-Bahn kennt. Du legst Stationen und Linien an, ordnest sie einander zu und exportierst den fertigen Plan als Bild, Vektorgrafik oder PDF. Es eignet sich für echte Netze genauso wie für erfundene Städte.
+Linienwerk ist ein Programm für Windows, macOS und Ubuntu zum Zeichnen von Liniennetzplänen, wie man sie von U-Bahn und S-Bahn kennt. Du legst Stationen und Linien an, ordnest sie einander zu und exportierst den fertigen Plan als Bild, Vektorgrafik oder PDF. Es eignet sich für echte Netze genauso wie für erfundene Städte.
 
 ![Beispielplan der erfundenen Stadt Falkenmünde](beispielplan.png)
 
@@ -65,6 +65,14 @@ Das Programm ist nicht signiert, deshalb kann Windows beim ersten Start warnen. 
 
 Voraussetzung ist macOS 13 oder neuer. Statt `Strg` benutzt du am Mac die Taste `Cmd`.
 
+**Ubuntu und Debian**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tommybeier/linienwerk/main/install.sh | bash
+```
+
+Das Skript lädt das `.deb`-Paket aus dem neuesten Release und installiert es mit `apt`. Danach steht Linienwerk im Anwendungsmenü und öffnet `.netzplan`-Dateien per Doppelklick. Entfernen: `sudo apt remove linienwerk`.
+
 ## Erste Schritte
 
 Beim ersten Start öffnet sich ein Beispielplan. Ein weiterer liegt unter [`beispiele/Falkenmuende.netzplan`](beispiele/Falkenmuende.netzplan), er zeigt auch Sperrungen, Ersatzverkehr und eigene Symbole. Für einen eigenen Plan:
@@ -118,6 +126,8 @@ npm install
 npm start            # Programm starten
 npm run build        # Windows-Programm in dist/ erzeugen
 npm run build:mac    # Mac-Programme (Apple-Chip und Intel) in dist/ erzeugen
+npm run build:linux  # Linux-Programm in dist/ erzeugen
+# (alternativ linux durch deb/rpm/pacman/apk/freebsd/AppImage ersetzen)
 ```
 
 | Datei | Aufgabe |

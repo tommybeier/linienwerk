@@ -126,10 +126,12 @@ const tunnelC = (ink, bg) => mix(ink, bg, 0.8);
 /* ---- Suchgitter ---- */
 LW.gridBox = doc => { if (!doc.set.sg.on) return null; const b = LW.bounds(doc, { noLegend: true, noGrid: true }), s = doc.set.sg.size, nx = Math.max(1, Math.ceil((b.w + 48) / s)), ny = Math.max(1, Math.ceil((b.h + 48) / s)); return { x: b.x + b.w / 2 - nx * s / 2, y: b.y + b.h / 2 - ny * s / 2, s, nx, ny, w: nx * s, h: ny * s }; };
 /* ---- Ganzer Plan: { base: unter dem Raster, top: darüber } ---- */
+/* o.part = { lines, st, live }: beim Ziehen in großen Plänen getrennt zeichnen. live: nur diese Linien und Stationen, sonst alles andere */
 LW.draw = (doc, o = {}) => {
-  const L = LW.layout(doc), set = doc.set, bg = set.bg, ink = set.ink; let base = '', top = '';
+  const pt = o.part, live = !!pt?.live, okL = l => !pt || pt.lines.has(l.id) === live, okS = s => !pt || pt.st.has(s.id) === live, okE = e => !pt || e.lines.some(i => pt.lines.has(doc.lines[i].id)) === live;
+  const L = LW.layout(doc, live ? pt.keep : undefined), set = doc.set, bg = set.bg, ink = set.ink; let base = '', top = '';
   LW.cur = doc; Object.defineProperty(doc, '_L', { value: L, enumerable: false, configurable: true, writable: true });
-  const off = k => set.hide.includes(k), areas = off('areas') ? [] : doc.areas, rivers = off('areas') ? [] : doc.rivers;
+  const off = k => set.hide.includes(k), areas = live || off('areas') ? [] : doc.areas, rivers = live || off('areas') ? [] : doc.rivers;
   for (const a of areas) base += `<path d="${LW.roundPath(a.pts, a.round, true)}" fill="${a.color}"${a.kind === 'zone' ? ` stroke="${mix(a.color, '#000000', 0.14)}" stroke-width="1.500"` : ''}/>`;
   rivers.forEach(r => { if (r.kind === 'border') return; const d = LW.roundPath(r.pts, Math.max(r.w * 1.6, 24)); base += `<path d="${d}" fill="none" stroke="${r.color}" stroke-width="${n(r.w)}" stroke-linejoin="round" stroke-linecap="round"/>`; });
   const wat = c => (lum(c) > 0.35 ? mix(c, '#0b3a5c', 0.66) : mix(c, '#ffffff', 0.7));
@@ -137,33 +139,33 @@ LW.draw = (doc, o = {}) => {
   rivers.forEach(r => { if (!r.name) return; if (r.kind === 'border') { const q = LW.along(r.pts, LW.plen(r.pts) * r.at / 100), w = LW.measure(r.name, set.size * 0.85, true, set.font) / 2 + 4, i = LW.polyDist(q, r.pts).i, [u, v] = r.pts[i].x <= r.pts[i + 1].x ? [r.pts[i], r.pts[i + 1]] : [r.pts[i + 1], r.pts[i]], ln = LW.dist(u, v), t = Math.max(Math.min(w, ln / 2), Math.min(ln - Math.min(w, ln / 2), LW.dist(u, q))), c = LW.along([u, v], t), p = [{ x: c.x - c.d.x * w, y: c.y - c.d.y * w }, { x: c.x + c.d.x * w, y: c.y + c.d.y * w }]; base += `<path id="p-${r.id}" d="${LW.roundPath(p, 14)}" fill="none"/><text font-size="${n(set.size * 0.85)}" font-weight="700" fill="${readable(r.color, bg)}" dy="${n(-r.w - 3)}"><textPath href="#p-${r.id}" startOffset="50%" text-anchor="middle">${esc(r.name)}</textPath></text>`; return; } const q = r.pts[0].x <= r.pts[r.pts.length - 1].x ? r.pts : [...r.pts].reverse(), sz = Math.min(set.size, r.w * 0.85); base += `<path id="p-${r.id}" d="${LW.roundPath(q, Math.max(r.w * 1.6, 24))}" fill="none"/><text font-size="${n(sz)}" font-weight="700" fill="${wat(r.color)}" dy="${n(sz * 0.34)}"><textPath href="#p-${r.id}" startOffset="${r.at}%" text-anchor="middle">${esc(r.name)}</textPath></text>`; });
   rivers.forEach(r => { if (r.kind === 'border') base += `<path d="${LW.roundPath(r.pts, 14)}" fill="none" stroke="${r.color}" stroke-width="${n(r.w)}" stroke-linejoin="round" stroke-dasharray="${n(r.w * 4.5)} ${n(r.w * 1.6)} ${n(r.w)} ${n(r.w * 1.6)}"/>`; });
   let ps = ''; const dim = o.focus !== undefined && doc.lines.some(l => l.id === o.focus);
-  L.paths.forEach(p => { const l = doc.lines[p.li], w = LW.lineW(doc, l); ps += `<g${o.trip || (dim && l.id !== o.focus) ? ` opacity="${o.trip ? '.16' : '.28'}"` : ''}>${p.runs.map(q => `<path d="${q.d}" stroke="${bg}" stroke-width="${n(w + set.gap * 1.6)}"/>${linePath(doc, l, q.d, q.state)}`).join('')}${p.tips.map(t => tipPath(doc, l, t)).join('')}</g>`; });
+  L.paths.forEach(p => { const l = doc.lines[p.li]; if (!okL(l)) return; const w = LW.lineW(doc, l); ps += `<g${o.trip || (dim && l.id !== o.focus) ? ` opacity="${o.trip ? '.16' : '.28'}"` : ''}>${p.runs.map(q => `<path d="${q.d}" stroke="${bg}" stroke-width="${n(w + set.gap * 1.6)}"/>${linePath(doc, l, q.d, q.state)}`).join('')}${p.tips.map(t => tipPath(doc, l, t)).join('')}</g>`; });
   /* Tunnel unter den Linien, Sperrzeichen und Fahrtrichtung darüber */
   let tn = '', mk = ''; const fade = o.trip ? ' opacity=".2"' : '';
   for (const e of L.E.values()) {
-    const q = doc.edges[e.k]; if (!q) continue; if (q.tunnel) tn += `<path d="${LW.roundPath(e.pts, set.radius)}" stroke="${tunnelC(ink, bg)}" stroke-width="${n(e.hw * 2 + 11)}" stroke-linecap="round"/>`;
+    const q = doc.edges[e.k]; if (!q) continue; if (q.tunnel && okE(e)) tn += `<path d="${LW.roundPath(e.pts, set.radius)}" stroke="${tunnelC(ink, bg)}" stroke-width="${n(e.hw * 2 + 11)}" stroke-linecap="round"/>`;
     for (const z of e.draw) {
-      const l = doc.lines[z.li]; if (LW.track(doc, e.k, l) === 'closed') mk += blocked(doc, l, z.pts);
+      const l = doc.lines[z.li]; if (!okL(l)) continue; if (LW.track(doc, e.k, l) === 'closed') mk += blocked(doc, l, z.pts);
       else if (q.dir) { const w = LW.lineW(doc, l), len = LW.plen(z.pts), k = Math.max(1, Math.floor(len / 55)), P0 = L.P.get(e.a), fw = LW.dist(z.pts[0], P0) <= LW.dist(z.pts[z.pts.length - 1], P0), sg = (q.dir === 1) === fw ? 1 : -1; for (let i = 0; i < k; i++) { const p = LW.along(z.pts, len * (i + 1) / (k + 1)), a = w * 0.3, x = p.d.x * sg, y = p.d.y * sg; mk += `<path d="M${n(p.x - x * a - y * a)} ${n(p.y - y * a + x * a)}L${n(p.x + x * a)} ${n(p.y + y * a)}L${n(p.x - x * a + y * a)} ${n(p.y - y * a - x * a)}" stroke="${LW.on(l.color)}" stroke-width="${n(Math.max(1.6, w * 0.22))}" stroke-linecap="round"/>`; } }
     }
   }
-  for (const s of L.sev) mk += `<path d="${LW.roundPath(s.pts, set.radius)}" stroke="${bg}" stroke-width="7"/><path d="${LW.roundPath(s.pts, set.radius)}" stroke="${set.sev}" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 7"/>`;
+  if (!live) for (const s of L.sev) mk += `<path d="${LW.roundPath(s.pts, set.radius)}" stroke="${bg}" stroke-width="7"/><path d="${LW.roundPath(s.pts, set.radius)}" stroke="${set.sev}" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 7"/>`;
   if (tn) tn = `<g${fade}>${tn}</g>`; if (mk) ps += `<g${fade}>${mk}</g>`;
   /* gefundene Verbindung hervorheben */
   const on = new Set(), way = new Set(); if (o.trip) for (const g of o.trip.legs) { g.stops.forEach(s => on.add(s)); if (g.w) way.add(g.w); if (g.w === 'sev') for (let i = 1; i < g.stops.length; i++) { const e = L.E.get(LW.key(g.stops[i - 1], g.stops[i])); if (e) ps += `<path d="${LW.roundPath(e.pts, set.radius)}" stroke="${set.sev}" stroke-width="6" stroke-linecap="round" stroke-dasharray="9 10"/>`; } if (!g.l) continue; const li = doc.lines.findIndex(l => l.id === g.l), l = doc.lines[li]; if (!l) continue; for (let i = 1; i < g.stops.length; i++) { const z = L.E.get(LW.key(g.stops[i - 1], g.stops[i]))?.draw.find(q => q.li === li); if (z) { const d = LW.roundPath(z.pts, set.radius * 0.6); ps += `<path d="${d}" stroke="${bg}" stroke-width="${n(LW.lineW(doc, l) + 6)}"/>${linePath(doc, l, d)}`; } } }
   let lk = ''; // Fußwege liegen unter den Linien
-  if (!off('links')) for (const w of doc.links) { const a = L.M.get(w.a), b = L.M.get(w.b), d = `M${n(a.cx)} ${n(a.cy)}L${n(b.cx)} ${n(b.cy)}`; lk += `<g stroke-linecap="round"${o.trip && !way.has(w.id) ? ' opacity=".2"' : ''}><path d="${d}" stroke="${bg}" stroke-width="7"/><path d="${d}" stroke="${ink}" stroke-width="3.600" stroke-dasharray="0.1 7"/></g>`; }
+  if (!off('links')) for (const w of doc.links) { if (pt && (pt.st.has(w.a) || pt.st.has(w.b)) !== live) continue; const a = L.M.get(w.a), b = L.M.get(w.b), d = `M${n(a.cx)} ${n(a.cy)}L${n(b.cx)} ${n(b.cy)}`; lk += `<g stroke-linecap="round"${o.trip && !way.has(w.id) ? ' opacity=".2"' : ''}><path d="${d}" stroke="${bg}" stroke-width="7"/><path d="${d}" stroke="${ink}" stroke-width="3.600" stroke-dasharray="0.1 7"/></g>`; }
   top += `<g fill="none" stroke-linejoin="round">${tn}${lk}${ps}</g>`;
   const side = m => { const l = L.labels.get(m.s.id); if (!l) return { x: 1, y: -1 }; const b = l.bs[0]; return { x: (b.x0 + b.x1) / 2 - m.cx, y: (b.y0 + b.y1) / 2 - m.cy }; };
-  for (const m of L.M.values()) if (!(o.forExport && m.type === 'none')) top += o.trip && !on.has(m.s.id) ? `<g opacity=".25">${marker(doc, m, side)}</g>` : marker(doc, m, side);
-  for (const s of L.sev) top += `<g${fade}>${pill(s.x, s.y, s.w, s.h, s.f, 'SEV', set.sev)}</g>`;
-  for (const s of L.notes) top += `<g${fade}>${pill(s.x, s.y, s.w, s.h, s.f, s.text, readable(s.state === 'closed' ? set.look.track.color : set.look.plan.color, bg), bg)}</g>`;
-  if (L.along.length) top += `<g${fade} font-weight="700" stroke="${bg}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${L.along.map(a => a.it.map(q => `<text x="${n(q.x)}" y="${n(a.y + a.f * 0.355)}" font-size="${n(a.f)}" fill="${readable(doc.lines[q.li].color, bg)}">${esc(q.t)}</text>`).join('')).join('')}</g>`;
-  for (const b of L.badges) top += badge(doc.lines[b.li], b.x, b.y, b.w, b.h, b.f, bg);
-  if (!off('icons')) for (const i of doc.icons) top += LW.icon(i.kind, i.x, i.y, i.size);
+  for (const m of L.M.values()) if (okS(m.s) && !(o.forExport && m.type === 'none')) top += o.trip && !on.has(m.s.id) ? `<g opacity=".25">${marker(doc, m, side)}</g>` : marker(doc, m, side);
+  if (!live) for (const s of L.sev) top += `<g${fade}>${pill(s.x, s.y, s.w, s.h, s.f, 'SEV', set.sev)}</g>`;
+  if (!live) for (const s of L.notes) top += `<g${fade}>${pill(s.x, s.y, s.w, s.h, s.f, s.text, readable(s.state === 'closed' ? set.look.track.color : set.look.plan.color, bg), bg)}</g>`;
+  if (!live && L.along.length) top += `<g${fade} font-weight="700" stroke="${bg}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${L.along.map(a => a.it.map(q => `<text x="${n(q.x)}" y="${n(a.y + a.f * 0.355)}" font-size="${n(a.f)}" fill="${readable(doc.lines[q.li].color, bg)}">${esc(q.t)}</text>`).join('')).join('')}</g>`;
+  for (const b of L.badges) if (okL(doc.lines[b.li])) top += badge(doc.lines[b.li], b.x, b.y, b.w, b.h, b.f, bg);
+  if (!live && !off('icons')) for (const i of doc.icons) top += LW.icon(i.kind, i.x, i.y, i.size);
   const fs = set.size, lh = fs * 1.12, halo = [], txt = [];
   for (const l of L.labels.values()) {
-    const s = l.s; if (o.forExport && L.M.get(s.id).type === 'none') continue; let t = '', ic = ''; const nmo = s.state === 'ok' ? 'normal' : set.look[s.state].name, ln = nmo === 'strike' ? ' text-decoration="line-through" fill-opacity=".7"' : nmo === 'gray' ? ' fill-opacity=".6"' : '', it = LW.isOpen(s) ? ' font-style="italic"' : '';
+    const s = l.s; if (!okS(s)) continue; if (o.forExport && L.M.get(s.id).type === 'none') continue; let t = '', ic = ''; const nmo = s.state === 'ok' ? 'normal' : set.look[s.state].name, ln = nmo === 'strike' ? ' text-decoration="line-through" fill-opacity=".7"' : nmo === 'gray' ? ' fill-opacity=".6"' : '', it = LW.isOpen(s) ? ' font-style="italic"' : '';
     l.rows.forEach((r, i) => {
       const ex = i >= l.nr, last = i === l.nr - 1, w = l.ws[i], x0 = l.x - w * l.al, y = l.y - (l.rot ? l.H / 2 : 0) + (ex ? l.nr * lh + (i - l.nr) * lh * 0.8 + fs * 0.66 : i * lh + fs * 0.86), plain = !(last && l.iw);
       if (r) t += `<tspan x="${n(plain ? l.x : x0)}" y="${n(y)}"${plain && l.al ? ` text-anchor="${l.al === 1 ? 'end' : 'middle'}"` : ''}${ex ? ` font-size="${n(fs * 0.78)}" ${i === l.ti ? `font-weight="700" fill="${readable(set.look[s.state].color, bg)}"` : 'font-weight="500" fill-opacity=".72"'}` : ln}>${esc(r)}</tspan>`;
@@ -173,14 +175,14 @@ LW.draw = (doc, o = {}) => {
     halo.push(`<text${tr}${it} font-size="${fs}" font-weight="${wt}">${t.replace(/ fill="#[0-9a-f]{6}"/g, '')}</text>`); txt.push(`<g${tr}${o.trip && !on.has(s.id) ? ' opacity=".3"' : ''}><text${it} font-size="${fs}" font-weight="${wt}">${t}</text>${ic}</g>`);
   }
   top += `<g fill="${bg}" stroke="${bg}" stroke-width="3.500" stroke-linejoin="round" opacity=".8">${halo.join('')}</g><g fill="${ink}">${txt.join('')}</g>`;
-  if (!off('texts')) for (const t of doc.texts) { if (t.bg) { const q = LW.textBox(doc, t); top += `<rect x="${n(q.x0)}" y="${n(q.y0)}" width="${n(q.x1 - q.x0)}" height="${n(q.y1 - q.y0)}" rx="5" fill="${t.bg}"/>`; } top += `<text font-size="${t.size}" font-weight="${t.bold ? 700 : 500}" fill="${t.color}">${t.text.split('\n').map((r, i) => `<tspan x="${n(t.x)}" y="${n(t.y + i * t.size * 1.15)}">${esc(r) || ' '}</tspan>`).join('')}</text>`; }
-  const g = (L.sg = LW.gridBox(doc)); if (g) {
+  if (!live && !off('texts')) for (const t of doc.texts) { if (t.bg) { const q = LW.textBox(doc, t); top += `<rect x="${n(q.x0)}" y="${n(q.y0)}" width="${n(q.x1 - q.x0)}" height="${n(q.y1 - q.y0)}" rx="5" fill="${t.bg}"/>`; } top += `<text font-size="${t.size}" font-weight="${t.bold ? 700 : 500}" fill="${t.color}">${t.text.split('\n').map((r, i) => `<tspan x="${n(t.x)}" y="${n(t.y + i * t.size * 1.15)}">${esc(r) || ' '}</tspan>`).join('')}</text>`; }
+  const g = (L.sg = live ? null : LW.gridBox(doc)); if (g) {
     const c = mix(ink, bg, 0.72), k = 15, tc = mix(ink, bg, 0.3); let d = ''; for (let i = 1; i < g.nx; i++) d += `M${n(g.x + i * g.s)} ${n(g.y)}v${n(g.h)}`; for (let i = 1; i < g.ny; i++) d += `M${n(g.x)} ${n(g.y + i * g.s)}h${n(g.w)}`;
     base += `<path d="${d}" stroke="${c}" stroke-width=".8" fill="none"/>`; let f = `<rect x="${n(g.x)}" y="${n(g.y)}" width="${n(g.w)}" height="${n(g.h)}" fill="none" stroke="${c}" stroke-width="1.500"/><g font-size="${k}" font-weight="700" text-anchor="middle" fill="${tc}">`;
     for (let i = 0; i < g.nx; i++) for (const y of [g.y - 7, g.y + g.h + 17]) f += `<text x="${n(g.x + (i + 0.5) * g.s)}" y="${n(y)}">${LW.cellName(i, 0).slice(0, -1)}</text>`; for (let i = 0; i < g.ny; i++) for (const x of [g.x - 13, g.x + g.w + 13]) f += `<text x="${n(x)}" y="${n(g.y + (i + 0.5) * g.s + 5)}">${i + 1}</text>`; top += f + '</g>';
   }
   let leg = null; L.legend = null;
-  if (doc.legend.on && !o.noLegend && !o.trip && (doc.lines.length || doc.areas.length)) { leg = LW.legend(doc); if (doc.legend.auto) { const b = LW.bounds(doc, { noLegend: true }), g = set.grid; doc.legend.x = Math.ceil((b.x + b.w + 40) / g) * g; doc.legend.y = Math.floor(b.y / g) * g; } top += `<g transform="translate(${n(doc.legend.x)} ${n(doc.legend.y)})">${leg.svg}</g>`; }
+  if (!live && doc.legend.on && !o.noLegend && !o.trip && (doc.lines.length || doc.areas.length)) { leg = LW.legend(doc); if (doc.legend.auto) { const b = LW.bounds(doc, { noLegend: true }), g = set.grid; doc.legend.x = Math.ceil((b.x + b.w + 40) / g) * g; doc.legend.y = Math.floor(b.y / g) * g; } top += `<g transform="translate(${n(doc.legend.x)} ${n(doc.legend.y)})">${leg.svg}</g>`; }
   L.legend = leg; return { base, top, L };
 };
 LW.textBox = (doc, t) => { const r = t.text.split('\n'); if (t.bg) { const p = t.size * 0.55, q = LW.textBox(doc, { ...t, bg: '' }); return { x0: q.x0 - p, x1: q.x1 + p, y0: q.y0 - p * 0.75, y1: q.y1 + p * 0.75 }; } return { x0: t.x, x1: t.x + Math.max(10, ...r.map(q => LW.measure(q, t.size, t.bold, doc.set.font))), y0: t.y - t.size * 0.85, y1: t.y + (r.length - 1) * t.size * 1.15 + t.size * 0.3 }; };
